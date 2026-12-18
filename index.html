@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>鼻头黑头大作战 (解压中文版)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* 自定义游戏字体与动效 */
+    @import url('https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Noto+Sans+SC:wght@500;700;900&display=swap');
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(160deg, #fff5f5 0%, #ffe8d6 50%, #ffd8be 100%);
+    }
+
+    .title-font {
+      font-family: 'ZCOOL KuaiLe', 'Noto Sans SC', sans-serif;
+    }
+
+    /* 按钮立体按压效果 */
+    .game-btn {
+      transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease, background-color 0.2s ease;
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.12), 0 8px 16px rgba(0, 0, 0, 0.08);
+    }
+    .game-btn:active {
+      transform: translateY(3px) scale(0.97);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.12), 0 3px 6px rgba(0, 0, 0, 0.08);
+    }
+
+    .tool-btn {
+      transition: all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+      box-shadow: 0 5px 0 #d9c2b2, 0 8px 15px rgba(139, 90, 60, 0.12);
+    }
+    .tool-btn.active {
+      transform: translateY(-6px) scale(1.04);
+      box-shadow: 0 8px 0 #e07a5f, 0 14px 24px rgba(224, 122, 95, 0.28);
+      border-color: #e07a5f;
+      background: linear-gradient(180deg, #fff9f5 0%, #ffe6d5 100%);
+    }
+
+    /* 画布禁止默认触摸滚动 */
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: none;
+    }
+
+    /* 弹窗动画 */
+    @keyframes popIn {
+      0% { transform: scale(0.7); opacity: 0; }
+      70% { transform: scale(1.05); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .modal-pop {
+      animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* 顶部提示条 */
+    @keyframes floatBadge {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-3px); }
+    }
+    .float-badge {
+      animation: floatBadge 2.4s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden text-amber-950">
+
+  <!-- 顶部状态栏 HUD -->
+  <header class="w-full max-w-2xl mx-auto px-3 pt-3 pb-1.5 z-10 shrink-0">
+    <div class="bg-white/85 backdrop-blur-md rounded-2xl p-2.5 sm:p-3 shadow-md border-2 border-orange-100 flex flex-col gap-2">
+      <!-- 第一行：标题 + 音效 + 重置 -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-2xl select-none">👃</span>
+          <h1 class="title-font text-lg sm:text-xl text-orange-700 tracking-wide truncate">鼻头黑头大作战</h1>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="muteBtn" class="game-btn bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-xl px-2.5 py-1.5 text-sm font-bold flex items-center gap-1 border border-amber-300" title="切换音效">
+            <span id="muteIcon">🔊</span>
+            <span class="hidden sm:inline" id="muteText">音效开</span>
+          </button>
+          <button id="resetBtn" class="game-btn bg-rose-500 hover:bg-rose-600 text-white rounded-xl px-3 py-1.5 text-sm font-bold border border-rose-600">
+            🔄 重新开始
+          </button>
+        </div>
+      </div>
+
+      <!-- 第二行：洁净度进度条 + 已清除计数 + 软化度 -->
+      <div class="grid grid-cols-12 gap-2 items-center text-xs sm:text-sm font-bold">
+        <!-- 洁净度 -->
+        <div class="col-span-7 flex flex-col gap-1">
+          <div class="flex justify-between items-center px-0.5">
+            <span class="text-orange-800">✨ 洁净度</span>
+            <span id="cleanPercentText" class="text-emerald-600 font-black">0%</span>
+          </div>
+          <div class="w-full h-3 bg-orange-100 rounded-full overflow-hidden border border-orange-200">
+            <div id="cleanBar" class="h-full bg-gradient-to-r from-emerald-400 to-teal-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- 已清除数量 -->
+        <div class="col-span-5 flex items-center justify-end gap-2">
+          <div class="bg-orange-50 border border-orange-200 rounded-xl px-2.5 py-1 text-center flex-1">
+            <div class="text-[10px] text-orange-600 leading-tight">已清除</div>
+            <div id="removedCountText" class="text-sm sm:text-base font-black text-orange-900 leading-tight">0 / 0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 软化度小提示条（使用热敷毛巾时更明显） -->
+      <div class="flex items-center gap-2 text-xs px-0.5">
+        <span class="text-rose-500 font-bold shrink-0">♨️ 毛孔软化</span>
+        <div class="flex-1 h-2 bg-rose-100 rounded-full overflow-hidden">
+          <div id="softBar" class="h-full bg-gradient-to-r from-rose-400 to-orange-400 rounded-full transition-all duration-200" style="width: 0%"></div>
+        </div>
+        <span id="tipText" class="text-[11px] text-amber-700 font-medium truncate max-w-[42%] text-right">先热敷更好挤哦~</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 中间游戏主画布区域 -->
+  <main class="relative flex-1 w-full max-w-2xl mx-auto px-3 py-1 flex items-center justify-center min-h-0">
+    <div id="canvasContainer" class="relative w-full h-full rounded-3xl overflow-hidden shadow-inner border-4 border-white/80 bg-gradient-to-b from-[#ffe8d6] to-[#ffdcc2]">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- 顶部浮动操作指引（简短不遮挡） -->
+      <div id="toolHintBadge" class="float-badge pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 bg-white/90 backdrop-blur-sm text-orange-800 text-xs sm:text-sm font-bold px-3.5 py-1.5 rounded-full shadow-sm border border-orange-200 whitespace-nowrap">
+        ♨️ 拖动热敷毛巾，蒸软毛孔！
+      </div>
+    </div>
+  </main>
+
+  <!-- 底部三合一工具栏 -->
+  <footer class="w-full max-w-2xl mx-auto px-3 pt-1.5 pb-3 sm:pb-4 z-10 shrink-0">
+    <div class="grid grid-cols-3 gap-2.5 sm:gap-4">
+      <!-- 工具1：热敷毛巾 -->
+      <button id="toolTowel" data-tool="towel" class="tool-btn active bg-white border-2 border-orange-200 rounded-2xl py-2.5 px-2 flex flex-col items-center justify-center gap-1 cursor-pointer">
+        <div class="text-2xl sm:text-3xl leading-none">🧖</div>
+        <div class="text-xs sm:text-sm font-black text-amber-950">热敷毛巾</div>
+        <div class="text-[10px] text-orange-600 font-medium hidden sm:block">蒸汽软化毛孔</div>
+      </button>
+
+      <!-- 工具2：粉刺针 -->
+      <button id="toolExtractor" data-tool="extractor" class="tool-btn bg-white border-2 border-orange-200 rounded-2xl py-2.5 px-2 flex flex-col items-center justify-center gap-1 cursor-pointer">
+        <div class="text-2xl sm:text-3xl leading-none">🪡</div>
+        <div class="text-xs sm:text-sm font-black text-amber-950">粉刺针</div>
+        <div class="text-[10px] text-orange-600 font-medium hidden sm:block">按住挤出黑头</div>
+      </button>
+
+      <!-- 工具3：湿巾擦拭 -->
+      <button id="toolWipe" data-tool="wipe" class="tool-btn bg-white border-2 border-orange-200 rounded-2xl py-2.5 px-2 flex flex-col items-center justify-center gap-1 cursor-pointer">
+        <div class="text-2xl sm:text-3xl leading-none">🧻</div>
+        <div class="text-xs sm:text-sm font-black text-amber-950">湿巾擦拭</div>
+        <div class="text-[10px] text-orange-600 font-medium hidden sm:block">擦净抛光亮晶晶</div>
+      </button>
+    </div>
+  </footer>
+
+  <!-- 通关结算弹窗 -->
+  <div id="winModal" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-pop bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl border-4 border-orange-200 relative overflow-hidden">
+      <div class="text-5xl mb-2">✨👃✨</div>
+      <div class="inline-block bg-gradient-to-r from-orange-400 to-rose-400 text-white text-xs font-bold px-3 py-1 rounded-full mb-2">
+        洁净度 100% 达成！
+      </div>
+      <h2 id="winTitle" class="title-font text-3xl text-orange-700 mb-2">鼻头抛光大师</h2>
+      <p id="winDesc" class="text-sm text-amber-900/80 mb-5 leading-relaxed">
+        太丝滑了！这颗鼻头现在干净得连苍蝇站上去都会打滑！
+      </p>
+
+      <div class="grid grid-cols-2 gap-3 mb-5">
+        <div class="bg-orange-50 rounded-2xl p-3 border border-orange-100">
+          <div class="text-xs text-orange-600 font-bold">清除黑头</div>
+          <div id="winCount" class="text-xl font-black text-orange-900">30 颗</div>
+        </div>
+        <div class="bg-emerald-50 rounded-2xl p-3 border border-emerald-100">
+          <div class="text-xs text-emerald-600 font-bold">清理耗时</div>
+          <div id="winTime" class="text-xl font-black text-emerald-800">25 秒</div>
+        </div>
+      </div>
+
+      <button id="playAgainBtn" class="game-btn w-full bg-gradient-to-r from-orange-500 to-rose-500 hover:from-orange-600 hover:to-rose-600 text-white font-black text-lg py-3 rounded-2xl border border-rose-600">
+        🎉 再来一局
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * 鼻头黑头大作战 (解压中文版)
+     * 单文件 HTML5 Canvas + Web Audio API 合成音效
+     */
+
+    // ==================== 1. Web Audio API 音效合成器 ====================
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.lastSteamTime = 0;
+        this.lastWipeTime = 0;
+        this.lastSqueezeTime = 0;
+      }
+
+      // 首次用户交互时初始化 AudioContext
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      // 柔和的蒸汽嘶嘶声
+      playSteam() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        if (now - this.lastSteamTime < 0.14) return;
+        this.lastSteamTime = now;
+
+        const bufferSize = this.ctx.sampleRate * 0.18;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * 0.5;
+        }
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1400 + Math.random() * 400, now);
+        filter.Q.value = 1.2;
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.06, now + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+      }
+
+      // 挤压时的轻微阻力反馈声
+      playSqueezeTick(progress) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        if (now - this.lastSqueezeTime < 0.09) return;
+        this.lastSqueezeTime = now;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        const baseFreq = 180 + progress * 220;
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.15, now + 0.05);
+
+        gain.gain.setValueAtTime(0.04, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.06);
+      }
+
+      // 极其解压的“啵！”弹出音效（巨无霸更浑厚）
+      playPop(isGiant = false) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = isGiant ? 'triangle' : 'sine';
+
+        if (isGiant) {
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.exponentialRampToValueAtTime(520, now + 0.09);
+          osc.frequency.exponentialRampToValueAtTime(220, now + 0.16);
+          gain.gain.setValueAtTime(0.28, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        } else {
+          osc.frequency.setValueAtTime(260 + Math.random() * 80, now);
+          osc.frequency.exponentialRampToValueAtTime(760 + Math.random() * 140, now + 0.07);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        }
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + (isGiant ? 0.19 : 0.11));
+      }
+
+      // 湿巾擦拭沙沙声
+      playWipe() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        if (now - this.lastWipeTime < 0.12) return;
+        this.lastWipeTime = now;
+
+        const bufferSize = this.ctx.sampleRate * 0.12;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * 0.4;
+        }
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'highpass';
+        filter.frequency.setValueAtTime(2200, now);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.05, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+      }
+
+      // 擦干净瞬间的清脆闪亮音
+      playSparkle() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1046.5, now); // C6
+        osc.frequency.exponentialRampToValueAtTime(1567.98, now + 0.08); // G6
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      }
+
+      // 通关欢快和弦
+      playWin() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.5]; // C5 E5 G5 C6
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          const start = now + idx * 0.09;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(0.16, start + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.46);
+        });
+      }
+    }
+
+    const sfx = new SoundFX();
+
+    // ==================== 2. 游戏核心状态与配置 ====================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const container = document.getElementById('canvasContainer');
+
+    // UI 元素引用
+    const cleanPercentText = document.getElementById('cleanPercentText');
+    const cleanBar = document.getElementById('cleanBar');
+    const removedCountText = document.getElementById('removedCountText');
+    const softBar = document.getElementById('softBar');
+    const tipText = document.getElementById('tipText');
+    const toolHintBadge = document.getElementById('toolHintBadge');
+    const winModal = document.getElementById('winModal');
+    const winTitle = document.getElementById('winTitle');
+    const winDesc = document.getElementById('winDesc');
+    const winCount = document.getElementById('winCount');
+    const winTime = document.getElementById('winTime');
+
+    // 工具提示文案
+    const TOOL_HINTS = {
+      towel: '♨️ 拖动热敷毛巾，蒸软毛孔！',
+      extractor: '🪡 按住黑头不放，丝滑挤出！',
+      wipe: '🧻 拖动湿巾，擦净油脂与残渣！'
+    };
+
+    // 通关搞笑称号池
+    const WIN_RATINGS = [
+      { title: '鼻头抛光大师', desc: '太丝滑了！这颗鼻头现在干净得连苍蝇站上去都会打滑！' },
+      { title: '毛孔清道夫', desc: '方圆十里的黑头闻风丧胆，你的手法堪比美容院首席技师！' },
+      { title: '草莓鼻终结者', desc: '告别草莓鼻，迎接水煮蛋！强迫症看了直呼极度舒适！' },
+      { title: '解压天花板', desc: '每一颗巨无霸都被精准拿捏，今天的快乐指数直接拉满！' }
+    ];
+
+    // 游戏状态
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let currentTool = 'towel'; // 'towel' | 'extractor' | 'wipe'
+    let pores = [];
+    let particles = [];
+    let floatingTexts = [];
+    let sparkles = [];
+
+    let isPointerDown = false;
+    let pointer = { x: -200, y: -200, prevX: -200, prevY: -200, active: false };
+    let shakeTime = 0;
+    let shakeIntensity = 0;
+    let startTime = Date.now();
+    let hasWon = false;
+    let oiliness = 1.0; // 鼻头油光程度 (1 -> 0)
+
+    // 鼻子的几何参数（基于画布中心动态计算）
+    let noseGeo = { cx: 0, cy: 0, scale: 1 };
+
+    // ==================== 3. 鼻子几何与毛孔生成 ====================
+    function updateNoseGeo() {
+      noseGeo.cx = width / 2;
+      noseGeo.cy = height * 0.52;
+      noseGeo.scale = Math.min(width / 380, height / 420) * 1.05;
+    }
+
+    // 判断归一化坐标 (nx, ny) 是否在鼻头/鼻翼可长黑头区域内
+    function isInsideNoseZone(nx, ny) {
+      // 鼻头主圆区域
+      const distTip = Math.hypot(nx / 0.82, (ny - 0.12) / 0.72);
+      // 鼻梁中下部区域
+      const inBridge = Math.abs(nx) < 0.42 && ny > -0.82 && ny < 0.15;
+      // 左右鼻翼
+      const leftWing = Math.hypot((nx + 0.72) / 0.44, (ny - 0.25) / 0.42) < 1;
+      const rightWing = Math.hypot((nx - 0.72) / 0.44, (ny - 0.25) / 0.42) < 1;
+      // 避开鼻孔位置
+      const leftNostril = Math.hypot((nx + 0.48) / 0.26, (ny - 0.56) / 0.16) < 1;
+      const rightNostril = Math.hypot((nx - 0.48) / 0.26, (ny - 0.56) / 0.16) < 1;
+
+      if (leftNostril || rightNostril) return false;
+      return distTip < 1 || inBridge || leftWing || rightWing;
+    }
+
+    // 初始化一局新游戏
+    function initGame() {
+      pores = [];
+      particles = [];
+      floatingTexts = [];
+      sparkles = [];
+      hasWon = false;
+      oiliness = 1.0;
+      startTime = Date.now();
+      winModal.classList.add('hidden');
+
+      const totalPores = 28;
+      const giantCount = 4;
+      let attempts = 0;
+
+      // 生成不重叠的毛孔（使用归一化坐标，缩放窗口时位置不变形）
+      while (pores.length < totalPores && attempts < 1200) {
+        attempts++;
+        const nx = (Math.random() * 2 - 1) * 1.15;
+        const ny = (Math.random() * 1.6 - 0.85);
+
+        if (!isInsideNoseZone(nx, ny)) continue;
+
+        const isGiant = pores.length < giantCount;
+        // 巨无霸尽量长在鼻头显眼处
+        if (isGiant && (Math.abs(nx) > 0.65 || ny < -0.35 || ny > 0.4)) continue;
+
+        const radius = isGiant ? (11 + Math.random() * 2.5) : (5.5 + Math.random() * 3.5);
+        const minGap = isGiant ? 0.26 : 0.17;
+
+        let overlaps = false;
+        for (const p of pores) {
+          const dist = Math.hypot(p.nx - nx, p.ny - ny);
+          if (dist < (p.isGiant || isGiant ? minGap : 0.16)) {
+            overlaps = true;
+            break;
+          }
+        }
+        if (overlaps) continue;
+
+        pores.push({
+          nx,
+          ny,
+          radius,
+          isGiant,
+          softness: 0,      // 0 ~ 1 软化程度
+          progress: 0,      // 0 ~ 1 挤出进度
+          state: 'intact',  // 'intact' | 'popped_mess' | 'clean'
+          popScale: 0,      // 弹出回弹动画计时
+          messAngle: Math.random() * Math.PI * 2,
+          wobblePhase: Math.random() * Math.PI * 2
+        });
+      }
+
+      // 默认选中热敷毛巾
+      selectTool('towel');
+      updateHUD();
+    }
+
+    // ==================== 4. 坐标转换与画布自适应 ====================
+    function resizeCanvas() {
+      const rect = container.getBoundingClientRect();
+      width = rect.width;
+      height = rect.height;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      updateNoseGeo();
+    }
+
+    function poreToScreen(p) {
+      return {
+        x: noseGeo.cx + p.nx * 105 * noseGeo.scale,
+        y: noseGeo.cy + p.ny * 105 * noseGeo.scale,
+        r: p.radius * noseGeo.scale
+      };
+    }
+
+    // ==================== 5. 粒子与浮动文字系统 ====================
+    function spawnSteam(x, y) {
+      for (let i = 0; i < 2; i++) {
+        particles.push({
+          type: 'steam',
+          x: x + (Math.random() - 0.5) * 34,
+          y: y + (Math.random() - 0.5) * 20,
+          vx: (Math.random() - 0.5) * 0.8,
+          vy: -0.9 - Math.random() * 1.1,
+          r: 10 + Math.random() * 14,
+          alpha: 0.45,
+          life: 1
+        });
+      }
+    }
+
+    function spawnPopParticles(x, y, isGiant) {
+      // 飞出的黑头角栓本体（卡通可爱版）
+      particles.push({
+        type: 'plug',
+        x,
+        y,
+        vx: (Math.random() - 0.5) * (isGiant ? 7 : 5),
+        vy: -(isGiant ? 7.5 : 5.5) - Math.random() * 2,
+        gravity: 0.28,
+        angle: Math.random() * Math.PI,
+        vAngle: (Math.random() - 0.5) * 0.3,
+        size: isGiant ? 12 : 7,
+        life: 1
+      });
+
+      // 爆开的小星点
+      const count = isGiant ? 16 : 8;
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + Math.random() * 0.3;
+        const spd = (isGiant ? 3.5 : 2.2) + Math.random() * 2.5;
+        particles.push({
+          type: 'burst',
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          r: (isGiant ? 4.5 : 3) + Math.random() * 2,
+          color: isGiant ? (i % 2 === 0 ? '#fbbf24' : '#f43f5e') : '#fb923c',
+          life: 1
+        });
+      }
+    }
+
+    function spawnSparkle(x, y) {
+      sparkles.push({
+        x: x + (Math.random() - 0.5) * 16,
+        y: y + (Math.random() - 0.5) * 16,
+        size: 6 + Math.random() * 8,
+        life: 1,
+        rotation: Math.random() * Math.PI
+      });
+    }
+
+    function spawnFloatingText(x, y, text, color = '#ea580c', scale = 1) {
+      floatingTexts.push({
+        x,
+        y,
+        text,
+        color,
+        scale,
+        vy: -1.6,
+        life: 1
+      });
+    }
+
+    // ==================== 6. 核心交互逻辑 ====================
+    function handleToolInteraction() {
+      if (!isPointerDown || hasWon) return;
+
+      const px = pointer.x;
+      const py = pointer.y;
+      const moveDist = Math.hypot(px - pointer.prevX, py - pointer.prevY);
+
+      if (currentTool === 'towel') {
+        // 热敷毛巾：拖动产生蒸汽并软化附近毛孔
+        if (moveDist > 2) {
+          spawnSteam(px, py);
+          sfx.playSteam();
+        }
+        const radius = 58 * noseGeo.scale;
+        let softenedAny = false;
+        for (const p of pores) {
+          if (p.state !== 'intact') continue;
+          const pos = poreToScreen(p);
+          const d = Math.hypot(pos.x - px, pos.y - py);
+          if (d < radius) {
+            p.softness = Math.min(1, p.softness + 0.025);
+            softenedAny = true;
+          }
+        }
+        if (softenedAny) updateHUD();
+      } else if (currentTool === 'extractor') {
+        // 粉刺针：按住或缓慢划过黑头进行挤压
+        let target = null;
+        let bestDist = 34 * noseGeo.scale;
+
+        for (const p of pores) {
+          if (p.state !== 'intact') continue;
+          const pos = poreToScreen(p);
+          const d = Math.hypot(pos.x - px, pos.y - py);
+          if (d < bestDist + pos.r) {
+            bestDist = d;
+            target = p;
+          }
+        }
+
+        if (target) {
+          // 软化后的毛孔挤出速度大幅提升
+          const baseSpeed = target.isGiant ? 0.024 : 0.042;
+          const softMultiplier = 0.55 + target.softness * 1.45;
+          target.progress += baseSpeed * softMultiplier;
+          target.wobblePhase += 0.45;
+
+          sfx.playSqueezeTick(target.progress);
+
+          // 如果没软化且正在费力挤，给个温和提示
+          if (target.softness < 0.3 && Math.random() < 0.03) {
+            tipText.textContent = '💡 用热敷毛巾蒸一下更好挤！';
+          }
+
+          if (target.progress >= 1) {
+            // 弹出成功！
+            target.state = 'popped_mess';
+            target.progress = 1;
+            target.popScale = 1;
+            const pos = poreToScreen(target);
+
+            sfx.playPop(target.isGiant);
+            spawnPopParticles(pos.x, pos.y, target.isGiant);
+
+            if (target.isGiant) {
+              shakeTime = 14;
+              shakeIntensity = 6;
+              spawnFloatingText(pos.x, pos.y - 14, '💥 暴击! 巨无霸 +50', '#e11d48', 1.25);
+            } else {
+              const words = ['+10', '啵! +10', '丝滑! +10', '解压! +10'];
+              const word = words[Math.floor(Math.random() * words.length)];
+              spawnFloatingText(pos.x, pos.y - 10, word, '#ea580c', 1.0);
+            }
+            updateHUD();
+          }
+        }
+      } else if (currentTool === 'wipe') {
+        // 湿巾擦拭：清除挤出后的残渣，并降低油光
+        if (moveDist > 2) {
+          sfx.playWipe();
+          if (oiliness > 0) {
+            oiliness = Math.max(0, oiliness - 0.008);
+          }
+          if (Math.random() < 0.35) {
+            spawnSparkle(px, py);
+          }
+        }
+
+        const wipeRadius = 46 * noseGeo.scale;
+        let wipedAny = false;
+        for (const p of pores) {
+          if (p.state !== 'popped_mess') continue;
+          const pos = poreToScreen(p);
+          const d = Math.hypot(pos.x - px, pos.y - py);
+          if (d < wipeRadius) {
+            p.state = 'clean';
+            wipedAny = true;
+            sfx.playSparkle();
+            spawnSparkle(pos.x, pos.y);
+            spawnSparkle(pos.x + 8, pos.y - 6);
+            spawnFloatingText(pos.x, pos.y - 10, '✨ 干净!', '#059669', 0.95);
+          }
+        }
+        if (wipedAny) updateHUD();
+      }
+    }
+
+    // ==================== 7. 更新 HUD 与通关判定 ====================
+    function updateHUD() {
+      const total = pores.length || 1;
+      let poppedCount = 0;
+      let cleanCount = 0;
+      let totalSoftness = 0;
+
+      for (const p of pores) {
+        if (p.state === 'popped_mess' || p.state === 'clean') poppedCount++;
+        if (p.state === 'clean') cleanCount++;
+        totalSoftness += p.state === 'intact' ? p.softness : 1;
+      }
+
+      // 洁净度：挤出占 70%，擦净占 30%
+      const cleanliness = Math.round(((poppedCount * 0.7 + cleanCount * 0.3) / total) * 100);
+      const softPercent = Math.round((totalSoftness / total) * 100);
+
+      cleanPercentText.textContent = `${cleanliness}%`;
+      cleanBar.style.width = `${cleanliness}%`;
+      removedCountText.textContent = `${poppedCount} / ${total}`;
+      softBar.style.width = `${softPercent}%`;
+
+      // 智能提示引导
+      if (cleanliness === 100 && !hasWon) {
+        triggerWin();
+      } else if (poppedCount === total && cleanCount < total) {
+        tipText.textContent = '✨ 黑头挤完啦！快用湿巾擦亮鼻头~';
+      } else if (softPercent >= 80 && currentTool === 'towel') {
+        tipText.textContent = '🔥 毛孔软化完毕，换粉刺针开挤！';
+      }
+    }
+
+    function triggerWin() {
+      hasWon = true;
+      oiliness = 0;
+      sfx.playWin();
+
+      // 撒花特效
+      for (let i = 0; i < 24; i++) {
+        spawnSparkle(
+          noseGeo.cx + (Math.random() - 0.5) * 220 * noseGeo.scale,
+          noseGeo.cy + (Math.random() - 0.5) * 200 * noseGeo.scale
+        );
+      }
+
+      const elapsedSec = Math.max(1, Math.round((Date.now() - startTime) / 1000));
+      const rating = WIN_RATINGS[Math.floor(Math.random() * WIN_RATINGS.length)];
+
+      winTitle.textContent = rating.title;
+      winDesc.textContent = rating.desc;
+      winCount.textContent = `${pores.length} 颗`;
+      winTime.textContent = `${elapsedSec} 秒`;
+
+      setTimeout(() => {
+        winModal.classList.remove('hidden');
+      }, 450);
+    }
+
+    // ==================== 8. 绘制函数（卡通可爱风鼻子 + 工具） ====================
+    function drawBackground() {
+      // 柔和的脸颊底色
+      const grad = ctx.createRadialGradient(
+        noseGeo.cx, noseGeo.cy, 20,
+        noseGeo.cx, noseGeo.cy, Math.max(width, height) * 0.75
+      );
+      grad.addColorStop(0, '#ffdfc8');
+      grad.addColorStop(1, '#f7c5a8');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+
+      // 两侧可爱腮红
+      const s = noseGeo.scale;
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = '#ff8fa3';
+      ctx.beginPath();
+      ctx.ellipse(noseGeo.cx - 175 * s, noseGeo.cy + 40 * s, 55 * s, 36 * s, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(noseGeo.cx + 175 * s, noseGeo.cy + 40 * s, 55 * s, 36 * s, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawNose() {
+      const cx = noseGeo.cx;
+      const cy = noseGeo.cy;
+      const s = noseGeo.scale;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // 1. 鼻子底部柔和投影
+      ctx.fillStyle = 'rgba(180, 95, 65, 0.18)';
+      ctx.beginPath();
+      ctx.ellipse(0, 74 * s, 128 * s, 38 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 2. 鼻梁与鼻头主体轮廓
+      const noseGrad = ctx.createRadialGradient(-18 * s, -10 * s, 10 * s, 0, 15 * s, 145 * s);
+      noseGrad.addColorStop(0, '#ffe8d6');
+      noseGrad.addColorStop(0.55, '#fbd0b5');
+      noseGrad.addColorStop(1, '#eaa988');
+
+      ctx.fillStyle = noseGrad;
+      ctx.strokeStyle = '#d48c6a';
+      ctx.lineWidth = 4 * s;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      ctx.beginPath();
+      // 鼻梁左侧向下
+      ctx.moveTo(-48 * s, -135 * s);
+      ctx.bezierCurveTo(-50 * s, -55 * s, -65 * s, -15 * s, -105 * s, 18 * s);
+      // 左鼻翼圆弧
+      ctx.bezierCurveTo(-138 * s, 45 * s, -125 * s, 88 * s, -75 * s, 86 * s);
+      // 鼻底向中间过渡
+      ctx.bezierCurveTo(-45 * s, 85 * s, -28 * s, 96 * s, 0, 96 * s);
+      ctx.bezierCurveTo(28 * s, 96 * s, 45 * s, 85 * s, 75 * s, 86 * s);
+      // 右鼻翼圆弧
+      ctx.bezierCurveTo(125 * s, 88 * s, 138 * s, 45 * s, 105 * s, 18 * s);
+      // 鼻梁右侧向上
+      ctx.bezierCurveTo(65 * s, -15 * s, 50 * s, -55 * s, 48 * s, -135 * s);
+      ctx.fill();
+
+      // 只描边鼻翼和鼻底，鼻梁上方自然融入脸部
+      ctx.beginPath();
+      ctx.moveTo(-54 * s, -70 * s);
+      ctx.bezierCurveTo(-60 * s, -20 * s, -75 * s, 0, -105 * s, 18 * s);
+      ctx.bezierCurveTo(-138 * s, 45 * s, -125 * s, 88 * s, -75 * s, 86 * s);
+      ctx.bezierCurveTo(-45 * s, 85 * s, -28 * s, 96 * s, 0, 96 * s);
+      ctx.bezierCurveTo(28 * s, 96 * s, 45 * s, 85 * s, 75 * s, 86 * s);
+      ctx.bezierCurveTo(125 * s, 88 * s, 138 * s, 45 * s, 105 * s, 18 * s);
+      ctx.bezierCurveTo(75 * s, 0, 60 * s, -20 * s, 54 * s, -70 * s);
+      ctx.stroke();
+
+      // 3. 左右鼻孔（卡通可爱风格）
+      ctx.fillStyle = '#9c523b';
+      ctx.beginPath();
+      ctx.ellipse(-52 * s, 64 * s, 22 * s, 11 * s, 0.22, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.ellipse(52 * s, 64 * s, 22 * s, 11 * s, -0.22, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 4. 鼻头高光（越干净越清透，油光时偏暖黄）
+      ctx.save();
+      ctx.globalAlpha = 0.25 + (1 - oiliness) * 0.25;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(-20 * s, -22 * s, 24 * s, 14 * s, -0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(18 * s, -48 * s, 8 * s, 18 * s, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function drawPores() {
+      const s = noseGeo.scale;
+
+      for (const p of pores) {
+        const pos = poreToScreen(p);
+
+        if (p.state === 'clean') {
+          // 清理干净后仅留一个极淡的清爽小毛孔
+          ctx.fillStyle = 'rgba(212, 140, 106, 0.22)';
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, pos.r * 0.35, 0, Math.PI * 2);
+          ctx.fill();
+          continue;
+        }
+
+        if (p.state === 'popped_mess') {
+          // 刚挤完的空毛孔 + 卡通残渣等待湿巾擦拭
+          if (p.popScale > 0) p.popScale = Math.max(0, p.popScale - 0.08);
+          const bounce = 1 + Math.sin(p.popScale * Math.PI) * 0.35;
+
+          // 空毛孔
+          ctx.fillStyle = '#d48c6a';
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, pos.r * 0.55 * bounce, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 旁边的一小坨卡通油脂残渣
+          ctx.save();
+          ctx.translate(pos.x, pos.y);
+          ctx.rotate(p.messAngle);
+          ctx.fillStyle = '#fef3c7';
+          ctx.strokeStyle = '#d97706';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.ellipse(pos.r * 0.9, 0, pos.r * 0.65, pos.r * 0.4, 0.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+          continue;
+        }
+
+        // state === 'intact' 未清除的黑头
+        // 1. 软化光晕（热敷后呈现温暖粉红光环）
+        if (p.softness > 0.05) {
+          ctx.fillStyle = `rgba(251, 113, 133, ${p.softness * 0.35})`;
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, pos.r * (1.25 + p.softness * 0.35), 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 2. 毛孔底座
+        ctx.fillStyle = p.isGiant ? '#c97b5d' : '#d89375';
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, pos.r * 1.05, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 3. 正在被挤出的角栓动画
+        if (p.progress > 0.02) {
+          const emergeH = p.progress * pos.r * (p.isGiant ? 2.6 : 2.1);
+          const wobble = Math.sin(p.wobblePhase) * 2 * p.progress;
+
+          ctx.save();
+          ctx.translate(pos.x, pos.y);
+
+          // 角栓身子（奶黄色）
+          ctx.fillStyle = '#fef08a';
+          ctx.strokeStyle = '#b45309';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(-pos.r * 0.65 + wobble * 0.5, -emergeH, pos.r * 1.3, emergeH + pos.r * 0.5, pos.r * 0.5);
+          ctx.fill();
+          ctx.stroke();
+
+          // 黑头顶部（深褐色）
+          ctx.fillStyle = p.isGiant ? '#3f2318' : '#5c3a28';
+          ctx.beginPath();
+          ctx.arc(wobble * 0.6, -emergeH + pos.r * 0.25, pos.r * 0.68, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.restore();
+        } else {
+          // 静止状态下的黑头
+          ctx.fillStyle = p.isGiant ? '#3b2016' : '#573626';
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, pos.r * 0.78, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 巨无霸黑头专属小高光与标记感
+          if (p.isGiant) {
+            ctx.fillStyle = 'rgba(255,255,255,0.35)';
+            ctx.beginPath();
+            ctx.arc(pos.x - pos.r * 0.25, pos.y - pos.r * 0.25, pos.r * 0.22, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+    }
+
+    function drawParticlesAndText() {
+      // 更新并绘制粒子
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        if (pt.type === 'steam') {
+          pt.x += pt.vx;
+          pt.y += pt.vy;
+          pt.r += 0.35;
+          pt.life -= 0.025;
+          if (pt.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+          ctx.fillStyle = `rgba(255, 255, 255, ${pt.alpha * pt.life})`;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (pt.type === 'plug') {
+          pt.x += pt.vx;
+          pt.y += pt.vy;
+          pt.vy += pt.gravity;
+          pt.angle += pt.vAngle;
+          pt.life -= 0.018;
+          if (pt.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, pt.life * 1.5);
+          ctx.translate(pt.x, pt.y);
+          ctx.rotate(pt.angle);
+          // 奶黄身子
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.roundRect(-pt.size * 0.45, -pt.size, pt.size * 0.9, pt.size * 1.8, pt.size * 0.4);
+          ctx.fill();
+          // 深色头部
+          ctx.fillStyle = '#451a03';
+          ctx.beginPath();
+          ctx.arc(0, -pt.size * 0.75, pt.size * 0.48, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (pt.type === 'burst') {
+          pt.x += pt.vx;
+          pt.y += pt.vy;
+          pt.vx *= 0.94;
+          pt.vy *= 0.94;
+          pt.life -= 0.035;
+          if (pt.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = pt.life;
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.r * pt.life, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // 更新并绘制闪光星星
+      for (let i = sparkles.length - 1; i >= 0; i--) {
+        const sp = sparkles[i];
+        sp.life -= 0.025;
+        sp.rotation += 0.04;
+        if (sp.life <= 0) {
+          sparkles.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.translate(sp.x, sp.y);
+        ctx.rotate(sp.rotation);
+        ctx.globalAlpha = sp.life;
+        ctx.fillStyle = '#ffffff';
+        const sz = sp.size * Math.sin(sp.life * Math.PI);
+        ctx.beginPath();
+        ctx.moveTo(0, -sz);
+        ctx.quadraticCurveTo(0, 0, sz, 0);
+        ctx.quadraticCurveTo(0, 0, 0, sz);
+        ctx.quadraticCurveTo(0, 0, -sz, 0);
+        ctx.quadraticCurveTo(0, 0, 0, -sz);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 更新并绘制浮动得分文字
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy;
+        ft.life -= 0.022;
+        if (ft.life <= 0) {
+          floatingTexts.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+        ctx.font = `900 ${Math.round(18 * ft.scale)}px "Noto Sans SC", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#ffffff';
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+    }
+
+    // 绘制跟随手指/鼠标的自定义工具图标
+    function drawCustomCursor() {
+      if (!pointer.active) return;
+      const x = pointer.x;
+      const y = pointer.y;
+
+      ctx.save();
+      ctx.translate(x, y);
+
+      if (currentTool === 'towel') {
+        // 卡通折叠热毛巾
+        ctx.rotate(-0.15);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.strokeStyle = '#fb923c';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(-34, -22, 68, 44, 12);
+        ctx.fill();
+        ctx.stroke();
+        // 毛巾纹理线
+        ctx.strokeStyle = '#fed7aa';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-22, -8); ctx.lineTo(22, -8);
+        ctx.moveTo(-22, 8); ctx.lineTo(22, 8);
+        ctx.stroke();
+      } else if (currentTool === 'extractor') {
+        // 金属粉刺针圆环
+        const pressScale = isPointerDown ? 0.9 : 1.0;
+        ctx.scale(pressScale, pressScale);
+        // 针柄
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(10, 10);
+        ctx.lineTo(48, 48);
+        ctx.stroke();
+        // 金属圆环
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 13, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (currentTool === 'wipe') {
+        // 清爽蓝白湿巾
+        ctx.rotate(0.1);
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.92)';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(-30, -24, 60, 48, 10);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#0284c7';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('✨', 0, 5);
+      }
+
+      ctx.restore();
+    }
+
+    // ==================== 9. 主渲染循环 ====================
+    function gameLoop() {
+      handleToolInteraction();
+
+      ctx.save();
+      // 巨无霸弹出时的轻微震屏
+      if (shakeTime > 0) {
+        shakeTime--;
+        const dx = (Math.random() - 0.5) * shakeIntensity;
+        const dy = (Math.random() - 0.5) * shakeIntensity;
+        ctx.translate(dx, dy);
+      }
+
+      drawBackground();
+      drawNose();
+      drawPores();
+      drawParticlesAndText();
+      drawCustomCursor();
+
+      ctx.restore();
+
+      pointer.prevX = pointer.x;
+      pointer.prevY = pointer.y;
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    // ==================== 10. 事件绑定（支持鼠标与触屏） ====================
+    function getCanvasCoords(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top
+      };
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      sfx.init();
+      canvas.setPointerCapture(e.pointerId);
+      const pos = getCanvasCoords(e);
+      pointer.x = pos.x;
+      pointer.y = pos.y;
+      pointer.prevX = pos.x;
+      pointer.prevY = pos.y;
+      pointer.active = true;
+      isPointerDown = true;
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      const pos = getCanvasCoords(e);
+      pointer.x = pos.x;
+      pointer.y = pos.y;
+      pointer.active = true;
+    });
+
+    canvas.addEventListener('pointerup', () => {
+      isPointerDown = false;
+    });
+
+    canvas.addEventListener('pointercancel', () => {
+      isPointerDown = false;
+      pointer.active = false;
+    });
+
+    canvas.addEventListener('pointerleave', () => {
+      if (!isPointerDown) pointer.active = false;
+    });
+
+    // 工具切换
+    function selectTool(toolName) {
+      currentTool = toolName;
+      document.querySelectorAll('.tool-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.tool === toolName);
+      });
+      toolHintBadge.textContent = TOOL_HINTS[toolName];
+    }
+
+    document.querySelectorAll('.tool-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sfx.init();
+        selectTool(btn.dataset.tool);
+      });
+    });
+
+    // 静音切换
+    const muteBtn = document.getElementById('muteBtn');
+    const muteIcon = document.getElementById('muteIcon');
+    const muteText = document.getElementById('muteText');
+    muteBtn.addEventListener('click', () => {
+      sfx.init();
+      sfx.muted = !sfx.muted;
+      muteIcon.textContent = sfx.muted ? '🔇' : '🔊';
+      muteText.textContent = sfx.muted ? '已静音' : '音效开';
+    });
+
+    // 重新开始按钮
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      sfx.init();
+      initGame();
+    });
+    document.getElementById('playAgainBtn').addEventListener('click', () => {
+      sfx.init();
+      initGame();
+    });
+
+    // 启动游戏
+    window.addEventListener('resize', resizeCanvas);
+    window.onload = function () {
+      resizeCanvas();
+      initGame();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
